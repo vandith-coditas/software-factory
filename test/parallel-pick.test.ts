@@ -41,6 +41,10 @@ describe('pickBatch', () => {
     const q = plan(t('a', ['a'], [], 'done'), t('b', ['b'], ['a']));
     expect(pickBatch(q, 3).map((x) => x.id)).toEqual(['b']);
   });
+  it('a failed dependency does not block its dependents', () => {
+    const p = plan(t('a', ['a'], [], 'failed'), t('b', ['b'], ['a']));
+    expect(pickBatch(p, 3).map((x) => x.id)).toEqual(['b']);
+  });
   it('ignores tasks that are running, done, failed or parked', () => {
     const p = plan(t('a', ['a'], [], 'running'), t('b', ['b'], [], 'failed'), t('c', ['c']));
     expect(pickBatch(p, 3).map((x) => x.id)).toEqual(['c']);
