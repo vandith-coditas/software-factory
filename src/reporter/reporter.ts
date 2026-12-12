@@ -44,9 +44,15 @@ export class Reporter {
 
   get unauthorized(): boolean { return this.client.unauthorized; }
 
+  /** Every event of the run, read in pages. A long run passes any single page, and counts and the stall check must see the newest events. */
+  private allEvents(runId: string) {
+    const out: ReturnType<Store['listEvents']> = [];
+    for (let after = 0; ;) { const page = this.d.store.listEvents(runId, after, 5000); out.push(...page); if (page.length < 5000) return out; after = page[page.length - 1]!.id; }
+  }
+
   payloadFor(runId: string): ReportPayload {
     const run = this.d.store.getRun(runId)!;
-    const ev = this.d.store.listEvents(runId, 0, 5000);
+    const ev = this.allEvents(runId);
     const done = ev.filter((e) => e.type === 'task.done');
     const started = ev.filter((e) => e.type === 'task.started');
     const finished = new Set(ev.filter((e) => e.type === 'task.done' || e.type === 'task.failed').map((e) => e.data.taskId));
@@ -74,7 +80,7 @@ export class Reporter {
     const p = this.payloadFor(runId);
     const cfg = this.d.config.get();
     const openEscalations = this.d.store.listEscalations(runId).filter((e) => e.status === 'open').length;
-    const events = this.d.store.listEvents(runId, 0, 5000);
+    const events = this.allEvents(runId);
     const lastTs = events.length ? events[events.length - 1].ts : (this.d.store.getRun(runId)?.createdAt ?? Date.now());
     const stalled = p.status === 'running' && openEscalations === 0 && Date.now() - lastTs > Math.max(3 * cfg.reporter.intervalSec * 1000, MIN_STALL_MS);
     const byModel = this.d.store.meterByModel(runId).map((m) => {

@@ -37,6 +37,16 @@ describe('Reporter board payload', () => {
   });
 });
 
+describe('Reporter on a long run', () => {
+  it('counts tasks and judges stalls from all events, not just the first 5000', () => {
+    for (let i = 0; i < 5200; i++) bus.emit(runId, 'span.start', { i });
+    bus.emit(runId, 'task.done', { taskId: 't1', commit: 'abc', tests: { passed: 0, failed: 0 } });
+    const r = new Reporter({ store, bus, config, artifacts });
+    expect(r.payloadFor(runId).tasksDone).toBe(1);
+    expect(r.snapshotFor(runId).stalled).toBe(false);
+  });
+});
+
 describe('Reporter', () => {
   it('builds a payload with stage, tasks, tokens, human inputs and assumptions', () => {
     bus.emit(runId, 'task.done', { taskId: 't1', commit: 'abc', tests: { passed: 3, failed: 0 } });
