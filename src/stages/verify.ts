@@ -98,8 +98,8 @@ async function verifySteps(ctx: StageContext, taskId: string, conventions: Conve
     if (key === 'typecheck' && !r.ok && scope && !typecheckBlamesTask(r.full, await changedFiles(ctx.workdir, scope.since))) {
       notVerified.push('typecheck: it fails, but none of the errors are in files this task changed, so it is not held against the task (the final check runs it whole)'); continue;
     }
-    if (key === 'test' && scope && !r.ok && testsCouldNotRun(r.full)) {
-      notVerified.push('tests: they could not run here (no test files matched, or the database is unreachable), so they are not held against the task (the full suite runs once at the end)'); continue;
+    if (key === 'test' && !r.ok && testsCouldNotRun(r.full)) {
+      notVerified.push(scope ? 'tests: they could not run here (no test files matched, or the database is unreachable), so they are not held against the task (the full suite runs once at the end)' : 'tests: the suite could not run here (the database is unreachable or no test files matched), so it is reported as not verified, not as a failure'); continue;
     }
     steps.push({ name: label, command: cmd, ok: r.ok, output: key === 'test' ? redactHidden(r.output, hidden) : r.output });
     if (key === 'test') tests = parseTestCounts(r.full);

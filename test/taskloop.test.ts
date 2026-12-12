@@ -190,11 +190,20 @@ describe('executeTask', () => {
     expect(out.attempts).toBe(2);
   });
   it('a task whose work is already in the repo finishes with a note instead of failing', async () => {
+    mkdirSync(join(work, 'src'), { recursive: true }); writeFileSync(join(work, 'src/greet.js'), 'exports.greet = () => 1;');
+    await git(work, ['add', '-A']); await git(work, ['commit', '-q', '-m', 'greet already there']);
     fake.queueAgent(async () => 'DONE'); fake.queueAgent(async () => 'DONE');
     const out = await executeTask(ctx, task, conv({ test: 'node -e "process.exit(0)"' }), '');
     expect(out.status).toBe('done');
     expect(out.commit).toBeUndefined();
     expect(out.reason).toMatch(/already satisfied/i);
+  });
+  it('a task whose files do not exist is not finished by writing nothing, however often it is retried', async () => {
+    ctx.config.patch({ limits: { maxBuildRetries: 2 } });
+    for (let i = 0; i < 3; i++) fake.queueAgent(async () => 'DONE');
+    const out = await executeTask(ctx, task, conv({ test: 'node -e "process.exit(0)"' }), '');
+    expect(out.status).toBe('failed');
+    expect(out.attempts).toBe(3);
   });
   it('going over the token budget only warns: it never fails a task by itself', async () => {
     ctx.config.patch({ limits: { maxTaskTokens: 100, maxBuildRetries: 2 } });

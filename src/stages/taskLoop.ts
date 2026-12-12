@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Conventions, Task, VerifyResult } from '../schemas';
 import { headSha } from '../tools/git';
 import { sha, trimOutput } from '../util/text';
@@ -46,9 +48,13 @@ export async function executeTask(ctx: StageContext, task: Task, conventions: Co
       if (verify.passed && lastCommit) return { status: 'done', attempts: attempt, commit: lastCommit, verify, tokens };
       if (verify.passed) { // passing without a single change means nothing was built
         const sig = sha('no-change' + (await headSha(ctx.workdir)));
-        // Twice with nothing to change and the checks green: the work is already in the repo (common for fix-up tasks). Finish it, with a note, instead of blocking the queue.
-        if (sig === lastSig) return { status: 'done', attempts: attempt, verify, reason: 'already satisfied: no changes were needed and the checks pass', tokens };
-        lastSig = sig; feedback = 'You made no file changes, so the task is not done. Implement the task by editing or creating files.'; return undefined;
+        // The files the task names are already in the repo and the checks are green: the work was done earlier (common for fix-up tasks). Finish it, with a note, instead of blocking the queue.
+        // If any named file does not exist, nothing was built: keep going with a sharper instruction until the retry limit.
+        const missing = task.files.filter((f) => !existsSync(join(ctx.workdir, f)));
+        if (sig === lastSig && missing.length === 0) return { status: 'done', attempts: attempt, verify, reason: 'already satisfied: no changes were needed and the checks pass', tokens };
+        lastSig = sig;
+        feedback = (b.exhausted ? 'You ran out of steps before writing anything. Stop reading. Read at most three files, then write the code directly with write_file.\n\n' : '') + 'You made no file changes, so the task is not done. Implement the task by editing or creating files.' + (missing.length ? ` These files do not exist yet and must be created: ${missing.join(', ')}.` : '');
+        return undefined;
       }
       // The budget is soft and tokens never fail a task: passing it warns, passing twice it warns again (visible on the board). Runaways are still caught by the retry limit and the no-progress check.
       if (tokens > budget && !warned) { warned = true; ctx.bus.emit(ctx.runId, 'task.budget_warning', { taskId: task.id, tokens, budget }); }
