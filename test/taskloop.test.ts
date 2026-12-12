@@ -12,7 +12,7 @@ import { CapabilityStore } from '../src/llm/caps';
 import { Router } from '../src/llm/router';
 import { Knowledge } from '../src/knowledge/knowledge';
 import { git } from '../src/tools/git';
-import { parseTestCounts, testsCouldNotRun, typecheckErrors, typecheckBlamesTask, runVerify, isTestFile, scopedTestCommand, touchedExistingTests } from '../src/stages/verify';
+import { parseTestCounts, addedTestFiles, testsCouldNotRun, typecheckErrors, typecheckBlamesTask, runVerify, isTestFile, scopedTestCommand, touchedExistingTests } from '../src/stages/verify';
 import { existingTestsGate } from '../src/packs';
 import { executeTask } from '../src/stages/taskLoop';
 import type { StageContext } from '../src/stages/context';
@@ -71,6 +71,14 @@ describe('scoped verification', () => {
     const out = await executeTask(ctx, task, conv({ test: 'npm test' }), 'map');
     expect(out.status).toBe('done');
     expect(out.verify?.tests.failed).toBe(0);
+  });
+  it('a test file the task modified is run too, not only ones it added', async () => {
+    mkdirSync(join(work, 'test'), { recursive: true }); writeFileSync(join(work, 'test/mine.test.js'), '// v1');
+    await git(work, ['add', '-A']); await git(work, ['commit', '-q', '-m', 'mine']);
+    const since = (await git(work, ['rev-parse', 'HEAD'])).trim();
+    writeFileSync(join(work, 'test/mine.test.js'), '// v2'); writeFileSync(join(work, 'test/new.test.js'), 'x');
+    await git(work, ['add', '-A']); await git(work, ['commit', '-q', '-m', 'edit']);
+    expect((await addedTestFiles(work, since)).sort()).toEqual(['test/mine.test.js', 'test/new.test.js']);
   });
   it('a task that adds no test file is reported as not verified, not failed', async () => {
     fake.queueAgent(async (req: any) => { await req.tools.find((t: any) => t.name === 'write_file').execute({ path: 'src/greet.js', content: 'exports.greet = () => 1;' }); return 'DONE'; });

@@ -21,9 +21,9 @@ export function parseTestCounts(output: string): { passed: number; failed: numbe
 export const isTestFile = (f: string): boolean => /(^|\/)(__tests__|tests?|e2e)\/.+\.[cm]?[jt]sx?$|\.(test|spec)\.[cm]?[jt]sx?$/i.test(f.replace(/\\/g, '/'));
 /** The project's own test command, limited to some files. yarn takes them directly; npm and pnpm need "--". */
 export const scopedTestCommand = (cmd: string, files: string[]): string => { const args = files.map((f) => `"${f}"`).join(' '); return /^yarn\b/.test(cmd) ? `${cmd} ${args}` : `${cmd} -- ${args}`; };
-/** Test files a task added since it started. Git reports paths with forward slashes. */
+/** Test files a task added or modified since it started: a task that edits its own test must see it run. Git reports paths with forward slashes. */
 export async function addedTestFiles(cwd: string, since: string): Promise<string[]> {
-  const out = await git(cwd, ['diff', '--name-only', '--diff-filter=A', since, 'HEAD']).catch(() => '');
+  const out = await git(cwd, ['diff', '--name-only', '--diff-filter=AM', since, 'HEAD']).catch(() => '');
   return out.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).filter(isTestFile);
 }
 /** Test files that existed before and were modified, renamed or deleted since `since`. Adding test files is fine. */
