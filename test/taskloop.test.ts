@@ -198,6 +198,13 @@ describe('executeTask', () => {
     expect(out.commit).toBeUndefined();
     expect(out.reason).toMatch(/already satisfied/i);
   });
+  it('a task that passes its checks but leaves a named file missing is sent back, then finishes once the file exists', async () => {
+    fake.queueAgent(async (req: any) => { await req.tools.find((t: any) => t.name === 'write_file').execute({ path: 'other.js', content: 'x' }); return 'DONE'; });
+    fake.queueAgent(writeGood);
+    const out = await executeTask(ctx, task, conv({ test: 'node -e "process.exit(0)"' }), '');
+    expect(out.status).toBe('done');
+    expect(out.attempts).toBe(2);
+  });
   it('a task whose files do not exist is not finished by writing nothing, however often it is retried', async () => {
     ctx.config.patch({ limits: { maxBuildRetries: 2 } });
     for (let i = 0; i < 3; i++) fake.queueAgent(async () => 'DONE');

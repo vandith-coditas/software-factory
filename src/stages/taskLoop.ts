@@ -45,7 +45,12 @@ export async function executeTask(ctx: StageContext, task: Task, conventions: Co
       }
       emitPhase(ctx.bus, ctx.runId, task.id, 'verifying', attempt, 'tester');
       verify = await runVerify(ctx, task.id, conventions, hidden, { since: startSha });
-      if (verify.passed && lastCommit) return { status: 'done', attempts: attempt, commit: lastCommit, verify, tokens };
+      if (verify.passed && lastCommit) {
+        // Green checks are not proof the work exists: a builder can add a little and stop. For the first two attempts, a file the task names that is still missing sends it back.
+        const absent = task.files.filter((f) => !existsSync(join(ctx.workdir, f)));
+        if (absent.length && attempt <= 2) { feedback = `The checks pass, but the task is not finished: these files it names do not exist yet and must be created or changed as the task says: ${absent.join(', ')}. Write them now.`; lastSig = ''; return undefined; }
+        return { status: 'done', attempts: attempt, commit: lastCommit, verify, tokens };
+      }
       if (verify.passed) { // passing without a single change means nothing was built
         const sig = sha('no-change' + (await headSha(ctx.workdir)));
         // The files the task names are already in the repo and the checks are green: the work was done earlier (common for fix-up tasks). Finish it, with a note, instead of blocking the queue.
