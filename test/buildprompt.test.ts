@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ConfigService } from '../src/config/service';
-import { packPrompt } from '../src/stages/build';
+import { packPrompt, readsBlocked } from '../src/stages/build';
 import type { Conventions, Task } from '../src/schemas';
 
 const task: Task = { id: 't1', title: 'Add multiply', description: 'Add multiply(a,b) to src/math.js', files: ['src/math.js'], dependsOn: [], test: 'test/math.test.js', acceptance: 'multiply(2,3)=6', status: 'pending' };
@@ -28,5 +28,13 @@ describe('packPrompt', () => {
     const p = packPrompt(ctx(), task, conv, 'M'.repeat(200000));
     expect(p).toContain('TASK t1: Add multiply');
     expect(p).toContain('test/math.test.js');
+  });
+});
+
+describe('readsBlocked', () => {
+  it('refuses more reads only when the builder has read a lot and written nothing', () => {
+    expect(readsBlocked(19, 40, false)).toBe(false);
+    expect(readsBlocked(20, 40, false)).toBe(true);
+    expect(readsBlocked(35, 40, true)).toBe(false);
   });
 });

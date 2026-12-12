@@ -50,6 +50,10 @@ export function budgetNote(used: number, max: number, wrote: boolean): string {
   return '';
 }
 
+/** A builder that has read a lot and written nothing is looping. Past half its step budget in tool calls, reads are refused so the only useful move left is to write. */
+export const readsBlocked = (used: number, max: number, wrote: boolean): boolean => !wrote && used >= Math.ceil(max * 0.5);
+const READS_BLOCKED = 'Error: read limit reached. You have made many reads and written nothing. Reading is now disabled. Use write_file or edit_file to create or change the files the task names, working from what you already know. If something is unclear, make the simplest reasonable choice and write it.';
+
 export async function buildTask(ctx: StageContext, task: Task, conventions: Conventions, repomap: string, feedback?: string, attempt = 1, cheap = false) {
   const limits = ctx.config.get().limits;
   const extraAllowed = Object.values(conventions.commands).filter((c): c is string => Boolean(c));
@@ -65,6 +69,7 @@ export async function buildTask(ctx: StageContext, task: Task, conventions: Conv
       if (read) lastRead = Date.now();
       ctx.bus.emit(ctx.runId, 'agent.step', { taskId: task.id, agent: 'builder', summary: summariseTool(t.name, args) });
     }
+    if (read && readsBlocked(used, maxSteps, wrote)) { used++; return READS_BLOCKED; }
     return spanOf(ctx, 'tool', t.name, { summary: summariseTool(t.name, args), path: typeof args?.path === 'string' ? args.path : undefined }, async (h) => {
       const argsBlob = h.blob(JSON.stringify(args));
       const diff = t.name === 'write_file' ? String(args?.content ?? '') : t.name === 'edit_file' ? `-${String(args?.old ?? '')}\n+${String(args?.new ?? '')}` : undefined;
