@@ -1,0 +1,9 @@
+node_modules/
+.factory-state/
+.env
+factory.local.json
+dist/
+*.tmp-*
+*.tsbuildinfo
+.factory-serve.log
+.floor-live.log

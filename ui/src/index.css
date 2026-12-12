@@ -1,0 +1,4 @@
+html, body { margin: 0; }
+h1, h2, h3, h4, h5, h6, p, blockquote, figure { margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+#root { max-width: 1680px; margin: 0 auto; padding: 16px; }

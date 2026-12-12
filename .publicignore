@@ -1,0 +1,3 @@
+# Paths that are not part of the public repository. The release script drops them; the brand check skips them.
+# Internal specs, plans and runbooks written while building the factory.
+docs/superpowers/

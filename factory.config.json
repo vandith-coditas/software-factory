@@ -1,0 +1,4 @@
+{
+  "limits": { "maxBuildRetries": 3, "maxEscalationsPerRun": 3, "maxFeedbackRounds": 1, "maxTaskTokens": 60000, "commandTimeoutSec": 300 },
+  "reporter": { "url": null, "intervalSec": 60 }
+}

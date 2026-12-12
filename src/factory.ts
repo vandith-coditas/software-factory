@@ -1,0 +1,43 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { ConfigService } from './config/service';
+import { EventBus, Meter } from './events/bus';
+import { CapabilityStore } from './llm/caps';
+import { AiSdkBackend } from './llm/aiBackend';
+import { ClaudeCliBackend } from './llm/claudeCli';
+import { RoutingBackend } from './llm/routing';
+import { RateLimiter } from './llm/limiter';
+import { Router } from './llm/router';
+import type { ModelBackend } from './llm/types';
+import { Escalations } from './runner/escalation';
+import { Runner } from './runner/runner';
+import { Scheduler } from './work/scheduler';
+import { ArtifactStore } from './store/artifacts';
+import { Store } from './store/store';
+import { BlobStore } from './observability/blobs';
+import { Tracer } from './observability/tracer';
+import { setGitIdentity } from './tools/identity';
+import { registerSecret } from './util/scrub';
+import { isSecretKey } from './work/envFile';
+
+export function createFactory(opts: { stateDir: string; configDir: string; backend?: ModelBackend; autoProbe?: boolean; sleep?: (ms: number) => Promise<void>; env?: NodeJS.ProcessEnv }) {
+  mkdirSync(opts.stateDir, { recursive: true });
+  const config = new ConfigService({ dir: opts.configDir, env: opts.env });
+  setGitIdentity(config.get().git); config.onChange((c) => setGitIdentity(c.git));
+  const store = new Store(join(opts.stateDir, 'factory.db'));
+  for (const p of store.listProjects()) for (const [k, v] of Object.entries(store.getProjectEnv(p.id))) if (isSecretKey(k)) registerSecret(v);
+  const artifacts = new ArtifactStore(opts.stateDir);
+  const bus = new EventBus(store, join(opts.stateDir, 'events.jsonl'));
+  const blobs = new BlobStore({ dirOf: (id) => artifacts.dir(id), captureContent: () => config.get().observability.captureContent, maxBytes: () => config.get().observability.maxBlobBytes });
+  const tracer = new Tracer({ emitter: bus, blobs });
+  const caps = new CapabilityStore(join(opts.stateDir, 'capabilities.json'));
+  const backend = opts.backend ?? new RoutingBackend({ 'claude-cli': new ClaudeCliBackend() }, new AiSdkBackend());
+  const limiter = new RateLimiter((p) => config.get().providers[p]?.rpm ?? 30, Date.now, opts.sleep);
+  const router = new Router({ config, backend, meter: new Meter(store), limiter, caps, sleep: opts.sleep, autoProbe: opts.autoProbe ?? !opts.backend, emit: (r, t, d) => bus.emit(r, t, d), tracer });
+  const escalations = new Escalations(store, bus, config);
+  const packsDir = join(process.cwd(), 'src', 'packs');
+  const runner = new Runner({ config, store, artifacts, bus, router, escalations, stateDir: opts.stateDir, packsDir, tracer, blobs });
+  const scheduler = new Scheduler({ store, artifacts, runner, maxConcurrent: () => config.get().queue.maxConcurrentRuns });
+  return { config, store, artifacts, bus, router, runner, scheduler, escalations, caps, backend, stateDir: opts.stateDir, tracer, blobs };
+}
+export type Factory = ReturnType<typeof createFactory>;
