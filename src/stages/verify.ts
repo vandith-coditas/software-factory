@@ -34,7 +34,7 @@ export async function touchedExistingTests(cwd: string, since: string): Promise<
   return files.filter(isTestFile);
 }
 /** A task's own check judges only the tests it added (plus its hidden ones). The whole suite runs once, in the final check. */
-export interface VerifyScope { since: string }
+export interface VerifyScope { since: string; files?: string[] }
 
 /** Files named by located TypeScript errors ("a/b.ts(3,4): error TS2322" or "a/b.ts:3:4 - error TS2322"), and whether the output holds any TS error at all. */
 export function typecheckErrors(output: string): { any: boolean; files: string[] } {
@@ -95,7 +95,7 @@ async function verifySteps(ctx: StageContext, taskId: string, conventions: Conve
       cmd = scopedTestCommand(cmd, files);
     }
     const r = await spanOf(ctx, 'check', label, { command: cmd }, async (h) => { const x = await runCommand(ctx.workdir, cmd, timeout, 3500, ctx.env); h.set({ ok: x.ok, outputBlob: h.blob(x.output) }); return x; });
-    if (key === 'typecheck' && !r.ok && scope && !typecheckBlamesTask(r.full, await changedFiles(ctx.workdir, scope.since))) {
+    if (key === 'typecheck' && !r.ok && scope && !typecheckBlamesTask(r.full, [...(await changedFiles(ctx.workdir, scope.since)), ...(scope.files ?? [])])) {
       notVerified.push('typecheck: it fails, but none of the errors are in files this task changed, so it is not held against the task (the final check runs it whole)'); continue;
     }
     if (key === 'test' && !r.ok && testsCouldNotRun(r.full)) {

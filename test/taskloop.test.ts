@@ -100,6 +100,8 @@ describe('scoped typecheck', () => {
     expect(typecheckBlamesTask(web, ['apps/api/src/db/schema.ts'])).toBe(false);
     expect(typecheckBlamesTask('apps/api typecheck: src/db/schema.ts(4,1): error TS2304: x', ['apps/api/src/db/schema.ts'])).toBe(true);
     expect(typecheckBlamesTask('npm ERR! crashed', ['a.ts'])).toBe(true);
+    // a file the task names is its responsibility even when an earlier attempt committed the mistake
+    expect(typecheckBlamesTask('apps/api typecheck: test/plan.test.ts(13,32): error TS2339: x', ['apps/api/test/plan.test.ts'])).toBe(true);
   });
   it('a task passes when typecheck fails only outside its files, and fails when its own file is at fault', async () => {
     const script = (out: string) => writeFileSync(join(work, 'tc.js'), `console.error(${JSON.stringify(out)});process.exit(1)`);

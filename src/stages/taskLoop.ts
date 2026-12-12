@@ -44,7 +44,7 @@ export async function executeTask(ctx: StageContext, task: Task, conventions: Co
         return undefined;
       }
       emitPhase(ctx.bus, ctx.runId, task.id, 'verifying', attempt, 'tester');
-      verify = await runVerify(ctx, task.id, conventions, hidden, { since: startSha });
+      verify = await runVerify(ctx, task.id, conventions, hidden, { since: startSha, files: task.files });
       if (verify.passed && lastCommit) {
         // Green checks are not proof the work exists: a builder can add a little and stop. For the first two attempts, a file the task names that is still missing sends it back.
         const absent = task.files.filter((f) => !existsSync(join(ctx.workdir, f)));
