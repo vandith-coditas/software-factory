@@ -62,6 +62,8 @@ describe('scoped verification', () => {
   it('builds a test command limited to the given files', () => {
     expect(scopedTestCommand('npm test', ['a/b.test.ts', 'c.test.ts'])).toBe('npm test -- "a/b.test.ts" "c.test.ts"');
     expect(scopedTestCommand('yarn test', ['a.test.ts'])).toBe('yarn test "a.test.ts"');
+    expect(scopedTestCommand('pnpm test', ['apps/api/test/plan.test.ts'])).toBe('pnpm --filter "./apps/api" test -- "test/plan.test.ts"');
+    expect(scopedTestCommand('pnpm test', ['apps/web/src/A.test.tsx', 'apps/api/test/b.test.ts'])).toBe('pnpm test -- "apps/web/src/A.test.tsx" "apps/api/test/b.test.ts"');
   });
   it('a task is judged by its own new tests, not by tests that were already failing', async () => {
     mkdirSync(join(work, 'test'), { recursive: true });

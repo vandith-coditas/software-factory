@@ -20,7 +20,12 @@ export function parseTestCounts(output: string): { passed: number; failed: numbe
 /** Test files by path: a tests folder, or a .test/.spec file. */
 export const isTestFile = (f: string): boolean => /(^|\/)(__tests__|tests?|e2e)\/.+\.[cm]?[jt]sx?$|\.(test|spec)\.[cm]?[jt]sx?$/i.test(f.replace(/\\/g, '/'));
 /** The project's own test command, limited to some files. yarn takes them directly; npm and pnpm need "--". */
-export const scopedTestCommand = (cmd: string, files: string[]): string => { const args = files.map((f) => `"${f}"`).join(' '); return /^yarn\b/.test(cmd) ? `${cmd} ${args}` : `${cmd} -- ${args}`; };
+export const scopedTestCommand = (cmd: string, files: string[]): string => {
+  // A pnpm workspace's own test script runs every package, and a file filter only reaches the package it belongs to. When every file sits under one workspace folder (apps/api, packages/ui), run just that package with paths relative to it.
+  const pkg = /^pnpm\b/.test(cmd) ? files.map((f) => f.replace(/\\/g, '/').match(/^((?:apps|packages|services|libs)\/[^/]+)\/(.+)$/)) : [];
+  if (pkg.length && pkg.every((m) => m && m[1] === pkg[0]![1])) return `pnpm --filter "./${pkg[0]![1]}" test -- ${pkg.map((m) => `"${m![2]}"`).join(' ')}`;
+  const args = files.map((f) => `"${f}"`).join(' '); return /^yarn\b/.test(cmd) ? `${cmd} ${args}` : `${cmd} -- ${args}`;
+};
 /** Test files a task added or modified since it started: a task that edits its own test must see it run. Git reports paths with forward slashes. */
 export async function addedTestFiles(cwd: string, since: string): Promise<string[]> {
   const out = await git(cwd, ['diff', '--name-only', '--diff-filter=AM', since, 'HEAD']).catch(() => '');
